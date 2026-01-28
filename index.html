@@ -1,0 +1,108 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Analytics Platform</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <h2>Analytical Platform</h2>
+
+  <div class="row">
+    <div>
+      <label>Field</label>
+      <select id="field">
+        <option value="field1">field1</option>
+        <option value="field2">field2</option>
+        <option value="field3">field3</option>
+      </select>
+    </div>
+
+    <div>
+      <label>Start date</label>
+      <input id="start" type="date" value="2024-10-01" />
+    </div>
+
+    <div>
+      <label>End date</label>
+      <input id="end" type="date" value="2024-10-20" />
+    </div>
+
+    <button id="btn">Load</button>
+  </div>
+
+  <p class="err" id="err"></p>
+
+  <div class="card">
+    <canvas id="chart" height="120"></canvas>
+  </div>
+
+  <div class="card">
+    <h3 style="margin-top:0;">Metrics</h3>
+    <div class="metrics">
+      <div>avg: <b id="avg">-</b></div>
+      <div>min: <b id="min">-</b></div>
+      <div>max: <b id="max">-</b></div>
+      <div>stdDev: <b id="stdDev">-</b></div>
+      <div>count: <b id="count">-</b></div>
+    </div>
+  </div>
+
+  <script>
+    const errEl = document.getElementById("err");
+    const ctx = document.getElementById("chart");
+    let chart;
+
+    async function load() {
+      errEl.textContent = "";
+      const field = document.getElementById("field").value;
+      const start = document.getElementById("start").value;
+      const end = document.getElementById("end").value;
+
+      try {
+        const qs = new URLSearchParams({ field, start_date: start, end_date: end });
+
+        const r1 = await fetch(`/api/measurements?${qs.toString()}`);
+        const data = await r1.json();
+        if (!r1.ok) throw new Error(data.error || "Failed to load data");
+
+        const r2 = await fetch(`/api/measurements/metrics?${qs.toString()}`);
+        const m = await r2.json();
+        if (!r2.ok) throw new Error(m.error || "Failed to load metrics");
+
+        document.getElementById("avg").textContent = m.avg;
+        document.getElementById("min").textContent = m.min;
+        document.getElementById("max").textContent = m.max;
+        document.getElementById("stdDev").textContent = m.stdDev;
+        document.getElementById("count").textContent = m.count;
+
+        const labels = data.map(x => new Date(x.timestamp).toLocaleString());
+        const values = data.map(x => x[field]);
+
+        if (chart) chart.destroy();
+        chart = new Chart(ctx, {
+          type: "line",
+          data: {
+            labels,
+            datasets: [{ label: field, data: values }]
+          },
+          options: {
+            responsive: true,
+            parsing: false,
+            scales: {
+              x: { ticks: { maxTicksLimit: 10 } }
+            }
+          }
+        });
+
+      } catch (e) {
+        errEl.textContent = e.message;
+      }
+    }
+
+    document.getElementById("btn").addEventListener("click", load);
+    load();
+  </script>
+</body>
+</html>
